@@ -1,3 +1,6 @@
+import { cartPricing, effectivePrice } from "@/lib/productPricing";
+import { ProductPrice } from "@/components/site/ProductPrice";
+import { CartTotals } from "@/components/site/CartTotals";
 import { GuestCheckoutDialog } from "@/components/site/GuestCheckoutDialog";
 import { AppDialog } from "@/components/common/AppDialog";
 import { useGuestCheckout } from "@/hooks/useGuestCheckout";
@@ -30,10 +33,7 @@ export default function CartPage() {
   const [reuseOpen, setReuseOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [error, setError] = useState("");
-  const totals = items.reduce<Record<string, number>>((current, item) => {
-    current[item.currency] = (current[item.currency] ?? 0) + Math.round(item.price * 100) * item.quantity;
-    return current;
-  }, {});
+
   const act = (operation: () => void) => { try { operation(); setError(""); } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update cart."); } };
   return <>
     <Seo title="Your Cart" description="Review products in your VnU shopping cart." canonicalPath="/cart" noIndex /><ToyNestHeader />
@@ -51,7 +51,7 @@ export default function CartPage() {
                 <Stack spacing={1.5} sx={{ flex: 1 }}>
                   <Typography component={Link} href={href} variant="h6">{item.name}</Typography>
                   <Box><Chip size="small" label={item.wholesale ? "Wholesale" : "Retail"} variant="outlined" /></Box>
-                  <Typography color="text.secondary">{money(item.price, item.currency)} per unit</Typography>
+                  <Typography color="text.secondary"><ProductPrice product={cartPricing(item)} wholesale={item.wholesale} /> per unit</Typography>
                   {item.wholesale ? <Typography variant="caption">Minimum order: {item.minimum} units</Typography> : null}
                   <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                     <IconButton aria-label={`Decrease quantity of ${item.name}`} disabled={item.quantity <= item.minimum} onClick={() => act(() => setCartQuantity(key, item.quantity - 1))}><RemoveIcon /></IconButton>
@@ -60,13 +60,13 @@ export default function CartPage() {
                     <Button color="secondary" startIcon={<DeleteOutlineIcon />} onClick={() => act(() => removeCartItem(key))}>Remove</Button>
                   </Stack>
                 </Stack>
-                <Typography sx={{ fontWeight: 800 }}>{money(Math.round(item.price * 100) * item.quantity / 100, item.currency)}</Typography>
+                <Typography sx={{ fontWeight: 800 }}>{money(Math.round(effectivePrice(cartPricing(item), item.wholesale)! * 100) * item.quantity / 100, item.currency)}</Typography>
               </Stack>
             </Paper>;
           })}</Stack></Grid>
           <Grid size={{ xs: 12, md: 4 }}><Paper variant="outlined" sx={{ p: 3, position: "sticky", top: 24 }}>
             <Typography variant="h6">Order summary</Typography><Typography color="text.secondary" sx={{ my: 2 }}>{count} items</Typography><Divider />
-            {Object.entries(totals).map(([currency, cents]) => <Stack key={currency} direction="row" sx={{ justifyContent: "space-between", my: 2 }}><Typography>Subtotal ({currency})</Typography><Typography sx={{ fontWeight: 800 }}>{money(cents / 100, currency)}</Typography></Stack>)}
+            <CartTotals items={items} />
             <Typography variant="body2" color="text.secondary">Shipping and final charges will be confirmed at checkout.</Typography>
             <Button fullWidth disabled={!ready} variant="contained" sx={{ mt: 3 }} onClick={() => guest ? setReuseOpen(true) : setCheckoutOpen(true)}>Checkout</Button>
             <Typography variant="caption" color="text.secondary">Continue as a guest. Your cart expires 5 minutes after your last cart change.</Typography>

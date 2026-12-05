@@ -1,3 +1,4 @@
+import { productPriceDisplay } from "@/lib/productPricing";
 import { useStoreCategories } from "@/hooks/useStoreCategories";
 import SearchIcon from "@mui/icons-material/Search";
 import Autocomplete from "@mui/material/Autocomplete";
@@ -14,10 +15,11 @@ export type SearchSuggestion = {
   type: "category" | "product";
   slug?: string;
   image?: string;
+  price?: string; originalPrice?: string; discount?: string;
 };
 export type SearchLoader = (query: string, signal: AbortSignal) => Promise<SearchSuggestion[]>;
 
-type SearchProduct = { _id: string; name: string; slug: string; isActive: boolean; isRetail: boolean; isWholesale: boolean; images?: { url: string; alt: string }[] };
+type SearchProduct = { retailPrice?: number; sellingPrice?: number; wholesalePrice?: number; currency: string; _id: string; name: string; slug: string; isActive: boolean; isRetail: boolean; isWholesale: boolean; images?: { url: string; alt: string }[] };
 export function StoreSearch({ wholesale = false }: { wholesale?: boolean }) {
   const { categories } = useStoreCategories();
   const loadSuggestions = useCallback<SearchLoader>(async (query, signal) => {
@@ -28,7 +30,7 @@ export function StoreSearch({ wholesale = false }: { wholesale?: boolean }) {
     if (!response.ok || !Array.isArray(data?.products)) throw new Error("Search unavailable");
     const products: SearchSuggestion[] = data.products
       .filter((product: SearchProduct) => product.isActive && (wholesale ? product.isWholesale : product.isRetail))
-      .map((product: SearchProduct) => ({ id: product._id, name: product.name, slug: product.slug, type: "product", image: product.images?.[0]?.url }));
+      .map((product: SearchProduct) => ({ id: product._id, name: product.name, slug: product.slug, type: "product", image: product.images?.[0]?.url, ...productPriceDisplay(product, wholesale) }));
     const matchingCategories: SearchSuggestion[] = categories.filter((category) => category.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
       .slice(0, 4).map((category) => ({ id: category._id, name: category.name, slug: category.slug, type: "category", image: category.imageUrl }));
     return [...matchingCategories, ...products];
@@ -75,7 +77,7 @@ export function StoreSearch({ wholesale = false }: { wholesale?: boolean }) {
       const { key, ...rest } = props;
       return <Box component="li" key={key} {...rest}>
         {option.image ? <Box component="img" src={option.image} alt="" sx={{ width: 40, height: 40, objectFit: "contain", mr: 1.5, borderRadius: 1 }} /> : null}
-        <Box><Typography variant="body2">{option.name}</Typography><Typography variant="caption" color="text.secondary">{option.type === "category" ? "Category" : "Product"}</Typography></Box>
+        <Box><Typography variant="body2">{option.name}</Typography><Typography variant="caption" color="text.secondary">{option.type === "category" ? "Category" : "Product"}</Typography>{option.price ? <Typography variant="body2">{option.originalPrice ? <Box component="del" sx={{ mr: 1, color: "text.secondary" }}>{option.originalPrice}</Box> : null}{option.price} {option.discount}</Typography> : null}</Box>
       </Box>;
     }}
     renderInput={(params) => <TextField {...params} label="Search products and categories"

@@ -1,3 +1,4 @@
+import { adminToken, enquiryApi } from "@/lib/enquiries";
 import { BrandLogo } from "@/components/common/BrandLogo";
 import LoginOutlinedIcon from "@mui/icons-material/LoginOutlined";
 import Alert from "@mui/material/Alert";
@@ -24,7 +25,13 @@ export default function AdminLogin() {
 
   useEffect(() => {
     if (router.isReady && user) {
-      void router.replace("/admin/dashboard");
+      void enquiryApi<{ identity: { role: string } }>("/auth/session", adminToken()).then(result => {
+        if (result.identity.role !== "admin") throw new Error("Admin access required");
+        void router.replace("/admin/dashboard");
+      }).catch(() => {
+        for (const storage of [localStorage, sessionStorage]) { storage.removeItem("vnucAdminToken"); storage.removeItem("vnucAdminUser"); }
+        window.dispatchEvent(new Event("storage"));
+      });
     }
   }, [router, user]);
 
@@ -70,11 +77,13 @@ export default function AdminLogin() {
         return;
       }
 
+      if (typeof result.token !== "string" || !/^[a-f0-9]{64}$/.test(result.token)) { setError("The server did not provide an authenticated session."); return; }
       const storage = rememberMe ? localStorage : sessionStorage;
       localStorage.removeItem("vnucAdminToken");
       sessionStorage.removeItem("vnucAdminToken");
       localStorage.removeItem("vnucAdminUser");
       sessionStorage.removeItem("vnucAdminUser");
+      storage.setItem("vnucAdminToken", result.token);
       storage.setItem("vnucAdminUser", JSON.stringify(result.data));
       await router.replace("/admin/dashboard");
     } catch {

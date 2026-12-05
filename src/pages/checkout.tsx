@@ -1,3 +1,6 @@
+import { cartPricing, effectivePrice } from "@/lib/productPricing";
+import { ProductPrice } from "@/components/site/ProductPrice";
+import { CartTotals } from "@/components/site/CartTotals";
 import Checkbox from "@mui/material/Checkbox";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -32,6 +35,7 @@ type OrderConfirmation = {
   _id: string;
   currency: string;
   subtotal: number;
+  cgst?: number; sgst?: number; total?: number;
   status: string;
   paymentMethod: string;
   payment: { status: string; providerOrderId?: string; transactionId?: string };
@@ -54,6 +58,9 @@ function razorpayOrderFromResponse(result: unknown): OrderConfirmation | null {
     _id: internalId,
     currency,
     subtotal,
+    total: typeof nestedOrder.total === "number" ? nestedOrder.total : subtotal,
+    cgst: typeof nestedOrder.cgst === "number" ? nestedOrder.cgst : 0,
+    sgst: typeof nestedOrder.sgst === "number" ? nestedOrder.sgst : 0,
     status: typeof nestedOrder.status === "string" ? nestedOrder.status : "pending",
     paymentMethod: "online",
     payment: {
@@ -145,7 +152,7 @@ export default function CheckoutPage() {
         confirmed = result.data;
       }
       if (!confirmed || typeof confirmed._id !== "string" || typeof confirmed.currency !== "string" ||
-          !Number.isFinite(confirmed.subtotal) || typeof confirmed.status !== "string" ||
+          !Number.isFinite(confirmed.subtotal) || !Number.isFinite(confirmed.total ?? confirmed.subtotal) || typeof confirmed.status !== "string" ||
           confirmed.paymentMethod !== payment || typeof confirmed.payment?.status !== "string") {
         setOrderError("The server reported success but returned incomplete order details. Please check with support before ordering again.");
         setPlaced(true);
@@ -155,7 +162,7 @@ export default function CheckoutPage() {
         const key = confirmed.razorpay?.keyId ?? process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
         const providerOrderId = confirmed.razorpay?.orderId ?? confirmed.payment.providerOrderId;
         const paymentCurrency = confirmed.razorpay?.currency ?? confirmed.currency;
-        const paymentAmount = confirmed.razorpay?.amount ?? Math.round(confirmed.subtotal * 100);
+        const paymentAmount = confirmed.razorpay?.amount ?? Math.round((confirmed.total ?? confirmed.subtotal) * 100);
         if (!key) { setOrderError("The Razorpay key ID was not returned by the server. Please contact support."); return; }
         if (!providerOrderId) { setOrderError("The payment order ID was not returned by the server. Please contact support before retrying."); return; }
         if (paymentCurrency !== "INR") { setOrderError("Online payment currently supports INR orders only."); return; }
@@ -227,10 +234,7 @@ export default function CheckoutPage() {
     });
     return () => { active = false; };
   }, [payment, pendingOnlineOrder?.razorpay?.keyId]);
-  const totals = items.reduce<Record<string, number>>((acc, item) => {
-    acc[item.currency] = (acc[item.currency] ?? 0) + Math.round(item.price * 100) * item.quantity;
-    return acc;
-  }, {});
+
   const onlineReady = payment !== "online" || Boolean(pendingOnlineOrder && (pendingOnlineOrder.razorpay?.keyId ?? process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) && methods &&
     ((onlineMethod === "upi" && methods.upi) || (onlineMethod === "card" && methods.card) || (onlineMethod === "netbanking" && Object.keys(methods.netbanking).length)));
   return <>
@@ -242,7 +246,10 @@ export default function CheckoutPage() {
           <Alert severity="success">{order.paymentMethod === "online" ? "Your payment is confirmed and your order has been placed." : "Your cash-on-delivery order has been placed."}</Alert>
           <Stack spacing={1} sx={{ my: 2 }}>
             <Typography>Order ID: {order._id}</Typography>
-            <Typography>Confirmed subtotal: {money(order.subtotal, order.currency)}</Typography>
+            <Button component={Link} href={`/enquiries?type=order&order=${encodeURIComponent(order._id)}`}>Enquire about this order</Button>
+            <Typography>Subtotal: {money(order.subtotal, order.currency)}</Typography>
+            <Typography>CGST: {money(order.cgst ?? 0, order.currency)} · SGST: {money(order.sgst ?? 0, order.currency)}</Typography>
+            <Typography>Confirmed total: {money(order.total ?? order.subtotal, order.currency)}</Typography>
             <Typography sx={{ textTransform: "capitalize" }}>Order status: {order.status}</Typography>
             <Typography sx={{ textTransform: "capitalize" }}>Payment status: {order.payment.status}</Typography>
           </Stack>
@@ -320,11 +327,11 @@ export default function CheckoutPage() {
           <Typography variant="h6" sx={{ mb: 2 }}>Order summary · {count} items</Typography>
           <Stack spacing={2}>{items.map((item) => <Stack key={cartItemKey(item)} direction="row" spacing={2} sx={{ alignItems: "center" }}>
             {item.image ? <Box component="img" src={item.image} alt={item.name} sx={{ width: 56, height: 64, objectFit: "contain", borderRadius: 1 }} /> : null}
-            <Box sx={{ flex: 1 }}><Typography variant="body2" sx={{ fontWeight: 700 }}>{item.name}</Typography><Typography variant="caption" color="text.secondary">{item.wholesale ? "Wholesale" : "Retail"} · Qty {item.quantity}</Typography></Box>
-            <Typography variant="body2">{money(Math.round(item.price * 100) * item.quantity / 100, item.currency)}</Typography>
+            <Box sx={{ flex: 1 }}><Typography variant="body2" sx={{ fontWeight: 700 }}>{item.name}</Typography><Typography variant="caption" color="text.secondary">{item.wholesale ? "Wholesale" : "Retail"} · Qty {item.quantity}</Typography><Typography variant="body2"><ProductPrice product={cartPricing(item)} wholesale={item.wholesale} /> per unit</Typography></Box>
+            <Typography variant="body2">{money(Math.round(effectivePrice(cartPricing(item), item.wholesale)! * 100) * item.quantity / 100, item.currency)}</Typography>
           </Stack>)}</Stack>
           <Divider sx={{ my: 3 }} />
-          {Object.entries(totals).map(([currency, cents]) => <Stack key={currency} direction="row" sx={{ justifyContent: "space-between", mb: 2 }}><Typography>Subtotal ({currency})</Typography><Typography sx={{ fontWeight: 800 }}>{money(cents / 100, currency)}</Typography></Stack>)}
+          <CartTotals items={items} />
           <Typography variant="body2" color="text.secondary">The order service will confirm final pricing and availability.</Typography>
           {!guest.guestId ? <Alert severity="warning" sx={{ mt: 2 }}>Your guest ID is missing. Return to the cart and select “Enter new details” before ordering.</Alert> : null}
           {orderError ? <Alert severity="error" sx={{ mt: 2 }}>{orderError}</Alert> : null}
@@ -332,7 +339,7 @@ export default function CheckoutPage() {
             label={`I confirm my delivery details and agree to ${payment === "online" ? "complete this payment securely through Razorpay" : "pay for this order by cash on delivery"}.`} />
           <Button disabled={saving || !hasConsent || !guest.guestId || !items.length || !onlineReady} fullWidth variant="contained" sx={{ mt: 3 }} onClick={placeOrder}>
             {saving ? (payment === "online" ? (pendingOnlineOrder ? "Processing payment..." : "Preparing payment...") : "Placing order...") :
-              (payment === "online" ? (pendingOnlineOrder ? `Pay ${money(pendingOnlineOrder.subtotal, pendingOnlineOrder.currency)}` : "Confirm online payment above") : "Place cash-on-delivery order")}
+              (payment === "online" ? (pendingOnlineOrder ? `Pay ${money(pendingOnlineOrder.total ?? pendingOnlineOrder.subtotal, pendingOnlineOrder.currency)}` : "Confirm online payment above") : "Place cash-on-delivery order")}
           </Button>
         </Paper></Grid>
       </Grid>}

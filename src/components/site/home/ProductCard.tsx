@@ -28,15 +28,17 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       <Box
         sx={{
           alignItems: "center",
-          bgcolor: product.imageColor,
           borderRadius: 2.5,
           display: "flex",
           justifyContent: "center",
-          minHeight: 202,
+          width: "100%",
+          aspectRatio: "3 / 4",
+          flexShrink: 0,
+          overflow: "hidden",
           position: "relative",
         }}
       >
-        {image ? <Box component="img" src={image.url} alt={image.alt || product.title} sx={{ width: "100%", height: 202, objectFit: "contain" }} /> : <Typography aria-label={product.title} role="img" sx={{ fontSize: 86 }}>
+        {image ? <Box component="img" src={image.url} alt={image.alt || product.title} sx={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", objectFit: "contain", objectPosition: "center" }} /> : <Typography aria-label={product.title} role="img" sx={{ fontSize: 86 }}>
           {product.icon}
         </Typography>}
       </Box>
@@ -87,9 +89,6 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           }}
         >
           {href ? <Link href={href}>{product.title}<Box component="span" sx={{ position: "absolute", inset: 0, zIndex: 1 }} /></Link> : product.title}
-        </Typography>
-        <Typography sx={{ color: muted, fontSize: 11, minHeight: 34, mt: 0.5 }}>
-          {product.description}
         </Typography>
       </Box>
 

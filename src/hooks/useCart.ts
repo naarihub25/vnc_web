@@ -1,7 +1,9 @@
+import { cartPricing, effectivePrice } from "../lib/productPricing";
 import { useMemo, useSyncExternalStore } from "react";
 
 export type CartItem = {
   id: string; slug?: string; name: string; image: string; price: number; currency: string;
+  cgst?: number; sgst?: number; retailPrice?: number; sellingPrice?: number;
   wholesale: boolean; quantity: number; minimum: number; stock: number;
 };
 const key = "vnuCart";
@@ -23,8 +25,10 @@ function parse(value: string): CartItem[] {
     const items = JSON.parse(value);
     return Array.isArray(items) ? items.filter((item) => item && typeof item.id === "string" && (item.slug === undefined || typeof item.slug === "string") && typeof item.name === "string" &&
       typeof item.image === "string" && typeof item.currency === "string" && /^[A-Z]{3}$/.test(item.currency) && typeof item.wholesale === "boolean" &&
-      Number.isFinite(item.price) && item.price >= 0 && Number.isSafeInteger(item.minimum) && item.minimum >= 1 &&
-      Number.isSafeInteger(item.stock) && item.stock >= item.minimum && Number.isSafeInteger(item.quantity) && item.quantity >= item.minimum && item.quantity <= item.stock) : [];
+      Number.isFinite(item.price) && item.price >= 0 &&
+      [item.retailPrice, item.sellingPrice].every((price) => price === undefined || (typeof price === "number" && Number.isFinite(price) && price >= 0)) &&
+      [item.cgst, item.sgst].every((rate) => rate === undefined || (typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 100)) && Number.isSafeInteger(item.minimum) && item.minimum >= 1 &&
+      Number.isSafeInteger(item.stock) && item.stock >= item.minimum && Number.isSafeInteger(item.quantity) && item.quantity >= item.minimum && item.quantity <= item.stock).map((item: CartItem) => ({ ...item, price: effectivePrice(cartPricing(item), item.wholesale)! })) : [];
   } catch { return []; }
 }
 function subscribe(listener: () => void) {
@@ -67,7 +71,7 @@ export function addToCart(item: CartItem) {
   const index = items.findIndex((entry) => cartItemKey(entry) === cartItemKey(item));
   const quantity = item.quantity + (index >= 0 ? items[index].quantity : 0);
   if (quantity > item.stock) throw new Error("This quantity exceeds available stock, including items already in your cart.");
-  const next = { ...item, quantity };
+  const next = { ...item, price: effectivePrice(cartPricing(item), item.wholesale)!, quantity };
   if (index >= 0) items[index] = next; else items.push(next);
   save(items);
 }

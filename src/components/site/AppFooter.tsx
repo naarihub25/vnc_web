@@ -34,11 +34,14 @@ export function AppFooter({
           </Box>
         </Box> : null}
         <Stack spacing={0.5}>
-          <Typography variant="body2">Enquiries</Typography>
+          <Link component={NextLink} href="/enquiries" color="inherit" underline="hover">Enquiries</Link>
           {enquiryEmail ? <Link href={`mailto:${enquiryEmail}`} color="inherit" underline="hover" sx={{ overflowWrap: "anywhere" }}>{enquiryEmail}</Link> : null}
         </Stack>
+        <Stack spacing={1} sx={{ flexShrink: 0 }}>
+          <Link component={NextLink} href="/about-us" color="inherit" underline="hover">About Us</Link>
         {trackingUrl ? <Link href={trackingUrl} color="inherit" underline="hover">Track My Order</Link> :
           <Typography color="inherit" aria-disabled="true">Track My Order</Typography>}
+        </Stack>
       </Stack>
     </Container>
   </Box>;

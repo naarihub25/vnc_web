@@ -1,3 +1,5 @@
+import NextLink from "next/link";
+import Link from "@mui/material/Link";
 import { AppFooter } from "../AppFooter";
 import { StoreSearch } from "../StoreSearch";
 import Badge from "@mui/material/Badge";
@@ -61,6 +63,7 @@ export function ToyNestHeader() {
           <AutorenewIcon sx={{ fontSize: 16 }} />
           <Typography variant="caption">Easy 7-day returns</Typography>
         </Stack>
+        <Link component={NextLink} href="/about-us" color="inherit" underline="hover" sx={{ fontSize: 14, fontWeight: 700, flexShrink: 0 }}>About Us</Link>
       </Stack>
 
       <Container maxWidth="xl">

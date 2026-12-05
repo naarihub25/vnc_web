@@ -1,3 +1,4 @@
+import { adminFetch } from "@/lib/enquiries";
 import AddIcon from "@mui/icons-material/Add";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -64,7 +65,7 @@ export default function AdminUsers() {
       setLoading(true);
       setListError("");
       try {
-        const response = await fetch(`${usersUrl}?page=${page}&limit=${pageSize}`, {
+        const response = await adminFetch(`${usersUrl}?page=${page}&limit=${pageSize}`, {
           credentials: "include", signal: controller.signal, cache: "no-store",
         });
         const result = await response.json();
@@ -109,7 +110,7 @@ export default function AdminUsers() {
     submitting.current = true;
     setSaving(true);
     try {
-      const response = await fetch(editingUser ? `${usersUrl}/${encodeURIComponent(editingUser._id)}` : usersUrl, {
+      const response = await adminFetch(editingUser ? `${usersUrl}/${encodeURIComponent(editingUser._id)}` : usersUrl, {
         method: editingUser ? "PATCH" : "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -150,7 +151,7 @@ export default function AdminUsers() {
     setDeleting(true);
     setDeleteError("");
     try {
-      const response = await fetch(`${usersUrl}/${encodeURIComponent(deleteTarget._id)}`, {
+      const response = await adminFetch(`${usersUrl}/${encodeURIComponent(deleteTarget._id)}`, {
         method: "DELETE", credentials: "include",
       });
       if (!response.ok) {

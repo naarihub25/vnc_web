@@ -1,3 +1,5 @@
+import NextLink from "next/link";
+import Link from "@mui/material/Link";
 import Box from "@mui/material/Box";
 import { StoreSearch } from "./StoreSearch";
 import { useCart } from "@/hooks/useCart";
@@ -38,6 +40,9 @@ export function StoreHeader({
       position="sticky"
       sx={{ borderBottom: 1, borderColor: "divider" }}
     >
+      <Box sx={{ bgcolor: "primary.light", px: 2, py: 0.75, textAlign: "center" }}>
+        <Link component={NextLink} href="/about-us" color="inherit" underline="hover" sx={{ fontSize: 14, fontWeight: 700 }}>About Us</Link>
+      </Box>
       <Container maxWidth="xl">
         <Toolbar disableGutters sx={{ gap: 0, minHeight: { xs: 72, md: 84 } }}>
           <BrandLogo size={64} label={isWholesale ? "Wholesale" : undefined} />

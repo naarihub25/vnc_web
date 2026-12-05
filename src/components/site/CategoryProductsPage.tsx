@@ -1,3 +1,4 @@
+import { productPriceDisplay } from "@/lib/productPricing";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
@@ -18,7 +19,7 @@ import { Seo } from "./Seo";
 
 type Product = {
   _id: string; slug: string; category: string | { _id: string }; name: string; description: string; productType: string;
-  images: { url: string; alt: string }[]; currency: string; retailPrice?: number; wholesalePrice?: number;
+  images: { url: string; alt: string }[]; currency: string; retailPrice?: number; sellingPrice?: number; wholesalePrice?: number;
   minWholesaleQty?: number; isActive: boolean; isRetail: boolean; isWholesale: boolean;
 };
 export function CategoryProductsPage({ wholesale = false }: { wholesale?: boolean }) {
@@ -70,14 +71,9 @@ export function CategoryProductsPage({ wholesale = false }: { wholesale?: boolea
           }
         }
         const products = [...records.values()].map((product): ProductCardData => {
-          const amount = wholesale ? product.wholesalePrice : product.retailPrice;
-          let price = typeof amount === "number" ? `${product.currency} ${amount.toFixed(2)}` : "Price unavailable";
-          if (typeof amount === "number") {
-            try { price = new Intl.NumberFormat("en-IN", { style: "currency", currency: product.currency }).format(amount); } catch { /* Keep the supplied currency code. */ }
-          }
           const description = product.description || product.productType;
           return { id: product._id, slug: product.slug, href: `${wholesale ? "/wholesale" : ""}/products/${encodeURIComponent(product.slug)}`, title: product.name, description: wholesale && product.minWholesaleQty ? `${description} · Minimum ${product.minWholesaleQty} units` : description,
-            images: product.images, icon: "🛍️", imageColor: "#edf4ef", price, originalPrice: "", discount: "" };
+            images: product.images, icon: "🛍️", imageColor: "#edf4ef", ...productPriceDisplay(product, wholesale) };
         });
         if (!controller.signal.aborted) setResult({ key: requestKey, products, error: "" });
       } catch {

@@ -1,3 +1,4 @@
+import { productFieldsForm, productFieldsPayload } from "@/lib/productFields";
 import AddIcon from "@mui/icons-material/Add";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -15,17 +16,18 @@ import { ActionIconButtons, AdminLayout, AppCheckbox, AppDialog, AppTextField, D
 type ProductImage = { url: string; alt: string };
 type Product = {
   _id: string; name: string; slug: string; sku: string; category: string;
-  hsnCode?: string; cgst?: number; sgst?: number;
+  hsnCode?: string; cgst?: number; sgst?: number; igst?: number; shortDescription?: string; sellingPrice?: number;
   productType: string; description: string; images: ProductImage[]; currency: string;
   isRetail: boolean; retailPrice?: number; isWholesale: boolean; wholesalePrice?: number;
   minWholesaleQty?: number; stockQuantity: number; isActive: boolean; isTrending: boolean; isRecommended: boolean;
 };
-type ProductForm = Omit<Product, "_id" | "hsnCode" | "cgst" | "sgst" | "retailPrice" | "wholesalePrice" | "minWholesaleQty" | "stockQuantity"> & {
-  hsnCode: string; cgst: string; sgst: string;
+type ProductForm = Omit<Product, "_id" | "igst" | "shortDescription" | "sellingPrice" | "hsnCode" | "cgst" | "sgst" | "retailPrice" | "wholesalePrice" | "minWholesaleQty" | "stockQuantity"> & {
+  hsnCode: string; cgst: string; sgst: string; igst: string; shortDescription: string; sellingPrice: string;
   retailPrice: string; wholesalePrice: string; minWholesaleQty: string; stockQuantity: string;
 };
 type CategoryOption = { _id: string; name: string; parentCategory: string | null };
 const emptyForm = (): ProductForm => ({
+  ...productFieldsForm(),
   hsnCode: "", cgst: "0", sgst: "0",
   name: "", slug: "", sku: "", category: "", productType: "", description: "",
   images: [{ url: "", alt: "" }], currency: "INR", isRetail: true, retailPrice: "",
@@ -52,6 +54,7 @@ const pageSize = 20;
 export default function AdminProducts() {
   const [products, setProducts] = useState<Product[]>([]);
   const [form, setForm] = useState<ProductForm>(emptyForm);
+  const [details, setDetails] = useState<Product | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleteError, setDeleteError] = useState("");
@@ -145,6 +148,7 @@ export default function AdminProducts() {
     setSelectedFiles([]);
     setForm({
       ...product,
+      ...productFieldsForm(product),
       hsnCode: product.hsnCode ?? "",
       cgst: product.cgst?.toString() ?? "0",
       sgst: product.sgst?.toString() ?? "0",
@@ -162,6 +166,8 @@ export default function AdminProducts() {
     event.preventDefault();
     if (submitting.current) return;
     setError("");
+    let extraFields;
+    try { extraFields = productFieldsPayload(form); } catch (cause) { setError((cause as Error).message); return; }
     const name = form.name.trim();
     const slug = form.slug.trim().toLowerCase() || (editing ? "" : slugify(name));
     const hsnCode = form.hsnCode.trim();
@@ -191,6 +197,7 @@ export default function AdminProducts() {
     else if (!validInteger(form.stockQuantity, 0)) message = "Stock quantity must be a whole number from 0 to 1,000,000,000.";
     if (message) { setError(message); return; }
     const product: Omit<Product, "_id"> = {
+      ...extraFields,
       hsnCode, cgst: Number(form.cgst), sgst: Number(form.sgst),
       name, slug, sku, category: form.category,
       productType, description, images, currency, isRetail: form.isRetail, isWholesale: form.isWholesale,
@@ -284,14 +291,16 @@ export default function AdminProducts() {
     }
   };
   const columns: DataTableColumn<Product>[] = [
-    { id: "actions", label: "Actions", render: (product) => <ActionIconButtons
+    { id: "actions", label: "Actions", render: (product) => <><Button size="small" onClick={() => setDetails(product)}>Details</Button><ActionIconButtons
       onEdit={() => openEdit(product)}
-      onDelete={() => { setDeleteTarget(product); setDeleteError(""); setSuccess(""); }} /> },
+      onDelete={() => { setDeleteTarget(product); setDeleteError(""); setSuccess(""); }} /></> },
     { id: "image", label: "Image", render: (p) => <Box component="img" src={p.images[0].url} alt={p.images[0].alt || p.name} sx={{ width: 64, height: 64, objectFit: "cover", borderRadius: 1 }} /> },
     { id: "name", label: "Product", minWidth: 180, render: (p) => <><Typography variant="body2">{p.name}</Typography><Typography variant="caption" color="text.secondary">{p.slug}</Typography></> },
     { id: "sku", label: "SKU", render: (p) => p.sku },
     { id: "hsnCode", label: "HSN code", render: (p) => p.hsnCode || "—" },
     { id: "cgst", label: "CGST", render: (p) => `${p.cgst ?? 0}%` },
+    { id: "igst", label: "IGST", render: (p) => `${p.igst ?? 0}%` },
+    { id: "sellingPrice", label: "Selling price", render: (p) => p.sellingPrice === undefined ? "—" : `${p.currency} ${p.sellingPrice.toFixed(2)}` },
     { id: "sgst", label: "SGST", render: (p) => `${p.sgst ?? 0}%` },
     { id: "category", label: "Category", render: (p) => categories.find((c) => c._id === p.category)?.name ?? p.category },
     { id: "type", label: "Type", render: (p) => p.productType },
@@ -310,8 +319,8 @@ export default function AdminProducts() {
       slotProps={{ htmlInput: { maxLength } }} onChange={(e) => update(key, e.target.value)}
       helperText={key === "slug" ? (editing ? "Changing the name keeps the existing slug." : "Leave blank to generate from the name.") : key === "sku" || key === "currency" ? "Saved in uppercase." : undefined} /></Grid>
   );
-  const numberField = (key: "cgst" | "sgst" | "retailPrice" | "wholesalePrice" | "minWholesaleQty" | "stockQuantity", label: string, min = 0, step = 1, max = 1000000000) => (
-    <Grid size={{ xs: 12, md: 6 }}><AppTextField label={label} required type="number" value={form[key]}
+  const numberField = (key: "igst" | "sellingPrice" | "cgst" | "sgst" | "retailPrice" | "wholesalePrice" | "minWholesaleQty" | "stockQuantity", label: string, min = 0, step = 1, max = 1000000000) => (
+    <Grid size={{ xs: 12, md: 6 }}><AppTextField label={label} required={key !== "sellingPrice"} helperText={key === "sellingPrice" ? "Optional. Leave blank to omit; when editing, blank keeps the saved selling price." : key === "igst" ? "Metadata only; not added to checkout totals." : undefined} type="number" value={form[key]}
       slotProps={{ htmlInput: { min, max, step } }} onChange={(e) => update(key, e.target.value)} /></Grid>
   );
 
@@ -353,6 +362,7 @@ export default function AdminProducts() {
           </AppTextField>
             {categoriesError ? <Button onClick={() => setRetry((value) => value + 1)}>Retry categories</Button> : null}
           </Grid>
+          <Grid size={12}><AppTextField label="Short Description" multiline minRows={2} value={form.shortDescription} slotProps={{ htmlInput: { maxLength: 500 } }} helperText={`${form.shortDescription.length}/500 characters`} onChange={(e) => update("shortDescription", e.target.value)} /></Grid>
           <Grid size={12}><AppTextField label="Description" multiline minRows={3} value={form.description}
             slotProps={{ htmlInput: { maxLength: 10000 } }} helperText={`${form.description.length}/10000 characters`}
             onChange={(e) => update("description", e.target.value)} /></Grid>
@@ -399,12 +409,14 @@ export default function AdminProducts() {
           {textField("hsnCode", "HSN code", 8, false)}
           {numberField("cgst", "CGST (%)", 0, 0.01, 100)}
           {numberField("sgst", "SGST (%)", 0, 0.01, 100)}
+          {numberField("igst", "IGST (%)", 0, 0.01, 100)}
         </Grid>
         <Typography variant="h6">Pricing and availability</Typography>
         <Grid container spacing={2}>
           {textField("currency", "Currency", 3)}{numberField("stockQuantity", "Stock quantity")}
           <Grid size={12}><AppCheckbox label="Available for retail" checked={form.isRetail} onChange={(e) => update("isRetail", e.target.checked)} /></Grid>
           {form.isRetail ? numberField("retailPrice", "Retail price", 0, 0.01) : null}
+          {numberField("sellingPrice", "Selling Price", 0, 0.01)}
           <Grid size={12}><AppCheckbox label="Available for wholesale" checked={form.isWholesale} onChange={(e) => update("isWholesale", e.target.checked)} /></Grid>
           {form.isWholesale ? <>{numberField("wholesalePrice", "Wholesale price", 0, 0.01)}{numberField("minWholesaleQty", "Minimum wholesale quantity", 1)}</> : null}
           {!form.isRetail && !form.isWholesale ? <Grid size={12}><Alert severity="warning">Enable retail, wholesale, or both.</Alert></Grid> : null}
@@ -414,6 +426,17 @@ export default function AdminProducts() {
         </Grid>
       </Stack>
       </Box>
+    </AppDialog>
+    <AppDialog open={Boolean(details)} onClose={() => setDetails(null)} title="Product details" actions={<Button onClick={() => setDetails(null)}>Close</Button>}>
+      {details ? <Stack spacing={2}>
+        <Typography variant="h6">{details.name}</Typography>
+        <Typography>Retail price: {details.currency} {details.retailPrice?.toFixed(2) ?? "—"}</Typography>
+        <Typography>Selling price: {details.sellingPrice === undefined ? "Not set (uses retail price)" : `${details.currency} ${details.sellingPrice.toFixed(2)}`}</Typography>
+        <Typography>Wholesale price: {details.currency} {details.wholesalePrice?.toFixed(2) ?? "—"}</Typography>
+        <Typography>CGST: {details.cgst ?? 0}% · SGST: {details.sgst ?? 0}% · IGST: {details.igst ?? 0}%</Typography>
+        <Typography sx={{ whiteSpace: "pre-wrap" }}>Short description: {details.shortDescription || "—"}</Typography>
+        <Typography sx={{ whiteSpace: "pre-wrap" }}>Description: {details.description || "—"}</Typography>
+      </Stack> : null}
     </AppDialog>
     <AppDialog open={Boolean(deleteTarget)} onClose={closeDelete} title="Delete Product"
       actions={<><Button disabled={deleting} onClick={closeDelete}>Cancel</Button>

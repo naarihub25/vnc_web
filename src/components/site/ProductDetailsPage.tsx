@@ -1,3 +1,5 @@
+import { effectivePrice, productPriceDisplay } from "@/lib/productPricing";
+import { ProductPrice } from "./ProductPrice";
 import { GuestCheckoutDialog } from "./GuestCheckoutDialog";
 import { addToCart } from "@/hooks/useCart";
 import AddIcon from "@mui/icons-material/Add";
@@ -31,17 +33,12 @@ import { Seo } from "./Seo";
 
 type Product = {
   _id: string; slug: string; name: string; sku: string; category: string | { _id: string }; productType: string;
+  cgst?: number; sgst?: number; igst?: number; shortDescription?: string; sellingPrice?: number;
   description: string; images: { url: string; alt: string }[]; currency: string;
   isRetail: boolean; retailPrice?: number; isWholesale: boolean; wholesalePrice?: number;
   minWholesaleQty?: number; stockQuantity: number; isActive: boolean; isTrending: boolean; isRecommended: boolean;
 };
 const categoryId = (product: Product) => typeof product.category === "string" ? product.category : product.category._id;
-function price(product: Product, wholesale: boolean) {
-  const amount = wholesale ? product.wholesalePrice : product.retailPrice;
-  if (typeof amount !== "number") return "Price unavailable";
-  try { return new Intl.NumberFormat("en-IN", { style: "currency", currency: product.currency }).format(amount); }
-  catch { return `${product.currency} ${amount.toFixed(2)}`; }
-}
 export function ProductDetailsPage({ wholesale = false }: { wholesale?: boolean }) {
   const router = useRouter();
   const identifier = typeof router.query.id === "string" ? router.query.id : "";
@@ -101,11 +98,12 @@ function ProductDetails({ identifier, wholesale }: { identifier: string; wholesa
   const minimum = wholesale ? product.minWholesaleQty ?? 1 : 1;
   const qty = quantity ?? minimum;
   const available = product.stockQuantity >= minimum;
-  const purchaseDisabled = !available || typeof (wholesale ? product.wholesalePrice : product.retailPrice) !== "number";
+  const purchaseDisabled = !available || typeof (effectivePrice(product, wholesale)) !== "number";
   const addProduct = (buyNow = false) => {
     try {
       addToCart({ id: product._id, slug: product.slug, name: product.name, image: product.images[0]?.url ?? "",
-        price: (wholesale ? product.wholesalePrice : product.retailPrice)!, currency: product.currency,
+        price: effectivePrice(product, wholesale)!, retailPrice: product.retailPrice, sellingPrice: product.sellingPrice, currency: product.currency,
+        cgst: product.cgst ?? 0, sgst: product.sgst ?? 0,
         wholesale, quantity: qty, minimum, stock: product.stockQuantity });
       setCartError("");
       setCartMessage(buyNow ? "" : `${qty} item(s) added to your cart.`);
@@ -135,7 +133,7 @@ function ProductDetails({ identifier, wholesale }: { identifier: string; wholesa
         offers: {
           "@type": "Offer",
           priceCurrency: product.currency,
-          price: wholesale ? product.wholesalePrice : product.retailPrice,
+          price: effectivePrice(product, wholesale),
           availability: available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
           itemCondition: "https://schema.org/NewCondition",
         },
@@ -162,10 +160,11 @@ function ProductDetails({ identifier, wholesale }: { identifier: string; wholesa
         <Stack spacing={2.5}>
           <Typography color="primary" variant="overline">VnU · {product.productType}</Typography>
           <Typography component="h1" variant="h4">{product.name}</Typography>
-          <Typography color="text.secondary">{product.description || product.productType}</Typography>
+          <Typography color="text.secondary">{product.shortDescription || product.description || product.productType}</Typography>
+          <Button component={Link} href={`/enquiries?type=product&product=${encodeURIComponent(product._id)}`}>Enquire about this product</Button>
           <Typography variant="caption" color="text.secondary">SKU: {product.sku}</Typography>
           <Stack direction="row" spacing={1}>{product.isTrending ? <Chip label="Trending" size="small" color="secondary" /> : null}{product.isRecommended ? <Chip label="Recommended" size="small" color="primary" /> : null}</Stack>
-          <Typography variant="h4" color="secondary" sx={{ fontWeight: 800 }}>{price(product, wholesale)}</Typography>
+          <Typography variant="h4" color="secondary" sx={{ fontWeight: 800 }}><ProductPrice product={product} wholesale={wholesale} /></Typography>
           <Typography color="text.secondary" variant="body2">{wholesale ? `Wholesale price per unit · Minimum ${minimum} units` : "Retail price per unit"}</Typography>
           <Typography color={available ? "success.main" : "error.main"}>{available ? `In stock · ${product.stockQuantity} available` : "Currently unavailable"}</Typography>
           <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
@@ -196,7 +195,7 @@ function ProductDetails({ identifier, wholesale }: { identifier: string; wholesa
         </Box>}
       </Paper>
     </Box>
-    {related.length ? <Box sx={{ mt: 5 }}><Typography variant="h5" sx={{ mb: 3 }}>You may also like</Typography><Grid container spacing={3}>{related.map((item) => <Grid key={item._id} size={{ xs: 12, sm: 6, md: 3 }}><ProductCard product={{ id: item._id, slug: item.slug, href: `${wholesale ? "/wholesale" : ""}/products/${encodeURIComponent(item.slug)}`, title: item.name, description: item.description || item.productType, images: item.images, icon: "🛍️", imageColor: "#edf4ef", price: price(item, wholesale), originalPrice: "", discount: "" }} /></Grid>)}</Grid></Box> : null}
+    {related.length ? <Box sx={{ mt: 5 }}><Typography variant="h5" sx={{ mb: 3 }}>You may also like</Typography><Grid container spacing={3}>{related.map((item) => <Grid key={item._id} size={{ xs: 12, sm: 6, md: 3 }}><ProductCard product={{ id: item._id, slug: item.slug, href: `${wholesale ? "/wholesale" : ""}/products/${encodeURIComponent(item.slug)}`, title: item.name, description: item.description || item.productType, images: item.images, icon: "🛍️", imageColor: "#edf4ef", ...productPriceDisplay(item, wholesale) }} /></Grid>)}</Grid></Box> : null}
     {checkoutOpen ? <GuestCheckoutDialog open onClose={() => setCheckoutOpen(false)} /> : null}
     <Dialog open={zoom} onClose={() => setZoom(false)} maxWidth="lg" fullWidth><DialogTitle>{product.name}<Button onClick={() => setZoom(false)} sx={{ float: "right" }}>Close</Button></DialogTitle><DialogContent>{image ? <Box component="img" src={image.url} alt={image.alt || product.name} sx={{ width: "100%", maxHeight: "75vh", objectFit: "contain" }} /> : null}</DialogContent></Dialog>
   </Container>;

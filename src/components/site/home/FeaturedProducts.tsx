@@ -1,3 +1,4 @@
+import { productPriceDisplay } from "@/lib/productPricing";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
@@ -9,7 +10,7 @@ import type { ProductCardData } from "./types";
 
 type Product = {
   _id: string; slug: string; name: string; description: string; productType: string;
-  images: { url: string; alt: string }[]; currency: string; retailPrice: number;
+  images: { url: string; alt: string }[]; currency: string; retailPrice: number; sellingPrice?: number;
   isActive: boolean; isRetail: boolean; isTrending: boolean; isRecommended: boolean;
 };
 export function FeaturedProducts({ filter, title, fullPage = false }: {
@@ -46,10 +47,8 @@ export function FeaturedProducts({ filter, title, fullPage = false }: {
         if (!controller.signal.aborted) setProducts([...records.values()]
           .filter((product) => product[filter] && product.isActive && product.isRetail)
           .map((product) => {
-            let price = `${product.currency} ${product.retailPrice.toFixed(2)}`;
-            try { price = new Intl.NumberFormat("en-IN", { style: "currency", currency: product.currency }).format(product.retailPrice); } catch { /* Use the supplied currency code as a fallback. */ }
             return { id: product._id, slug: product.slug, title: product.name, description: product.description || product.productType,
-              images: product.images, icon: "🛍️", imageColor: "#edf4ef", price, originalPrice: "", discount: "" };
+              images: product.images, icon: "🛍️", imageColor: "#edf4ef", ...productPriceDisplay(product) };
           }));
       } catch {
         if (!controller.signal.aborted) setError(`Unable to load ${label} products. Please try again.`);

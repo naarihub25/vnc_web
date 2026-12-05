@@ -65,18 +65,26 @@ export function HomeBannerSection({ position }: { position: Banner["position"] }
     .flatMap((banner) => banner.images.filter((image) => validImage(image.url)).map((image, imageIndex) => ({ banner, image, key: `${banner._id}-${imageIndex}` })));
   const active = slides.length ? index % slides.length : 0;
   const isHero = position === "carousal";
-  if (loading) return <Container maxWidth="xl" sx={{ py: 3 }}><Skeleton aria-label="Loading banners" variant="rounded" height={isHero ? 350 : 160} /></Container>;
+  const slideCount = slides.length;
+  const bannerHeight = isHero ? { xs: 240, sm: 360, md: 480 } : { xs: 160, sm: 220, md: 320 };
+  useEffect(() => {
+    if (!isHero || loading || error || slideCount < 2) return;
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % slideCount);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [isHero, loading, error, slideCount]);
+  if (loading) return <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}><Skeleton aria-label="Loading banners" variant="rounded" sx={{ height: bannerHeight }} /></Container>;
   if (error) return isHero ? <Container maxWidth="xl" sx={{ py: 3 }}><Alert severity="error" action={<Button color="inherit" onClick={retry}>Retry</Button>}>{error}</Alert></Container> : null;
   if (!slides.length) return null;
   const renderSlide = (slide: typeof slides[number]) => <Box component="a" href={safeDestination(slide.banner.redirectUrl)}
-    aria-label={slide.banner.title} sx={{ display: "block", color: "inherit", textDecoration: "none", borderRadius: 3, overflow: "hidden", bgcolor: "#edf4ef" }}>
+    aria-label={slide.banner.title} sx={{ display: "block", color: "inherit", textDecoration: "none", borderRadius: 3, overflow: "hidden", bgcolor: "common.white", height: bannerHeight }}>
     <Box component="img" src={slide.image.url} alt={slide.image.alt || slide.banner.title}
-      loading={isHero ? "eager" : "lazy"} sx={{ display: "block", width: "100%", height: "auto", maxHeight: isHero ? 520 : 320, objectFit: "contain" }} />
-    <Typography component={isHero ? "h1" : "h2"} sx={{ px: { xs: 2, md: 4 }, py: 2, fontWeight: 800, fontSize: { xs: 20, md: 28 } }}>{slide.banner.title}</Typography>
+      loading={isHero ? "eager" : "lazy"} sx={{ display: "block", width: "100%", height: "100%", objectFit: "contain", objectPosition: "center" }} />
   </Box>;
   return <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
     {isHero ? <Box role="region" aria-roledescription="carousel" aria-label="Featured banners">
-      <Box aria-live="polite" aria-atomic="true">{renderSlide(slides[active])}</Box>
+      <Box aria-live="off">{renderSlide(slides[active])}</Box>
       {slides.length > 1 ? <Stack direction="row" spacing={2} sx={{ justifyContent: "center", alignItems: "center", mt: 1 }}>
         <IconButton aria-label="Previous banner" onClick={() => setIndex((active - 1 + slides.length) % slides.length)}><ChevronLeftIcon /></IconButton>
         <Typography variant="body2">{active + 1} / {slides.length}</Typography>

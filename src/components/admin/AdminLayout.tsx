@@ -1,3 +1,4 @@
+import { adminToken, enquiryApi } from "@/lib/enquiries";
 import { BrandLogo } from "@/components/common/BrandLogo";
 import CategoryOutlinedIcon from "@mui/icons-material/CategoryOutlined";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
@@ -26,6 +27,7 @@ const drawerWidth = 260;
 
 const navItems = [
   { href: "/admin/dashboard", icon: <DashboardOutlinedIcon />, label: "Dashboard" },
+  { href: "/admin/enquiries", icon: <ReceiptLongOutlinedIcon />, label: "Enquiries" },
   { href: "/admin/orders", icon: <ReceiptLongOutlinedIcon />, label: "Orders" },
   { href: "/admin/categories", icon: <CategoryOutlinedIcon />, label: "Categories" },
   { href: "/admin/products", icon: <Inventory2OutlinedIcon />, label: "Products" },
@@ -81,7 +83,8 @@ export function AdminLayout({ children, title, subtitle }: AdminLayoutProps) {
         hideMenuOnDesktop
         logoText="VNUC Admin"
         onMenuClick={() => setMobileOpen(true)}
-        onLogout={() => {
+        onLogout={async () => {
+          try { await enquiryApi("/auth/logout", adminToken(), { method: "POST" }); } catch { /* Always clear local credentials. */ }
           localStorage.removeItem("vnucAdminToken");
           sessionStorage.removeItem("vnucAdminToken");
           localStorage.removeItem("vnucAdminUser");

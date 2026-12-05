@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -17,7 +18,7 @@ type Order = {
   items: { product: string; name: string; sku: string; quantity: number; unitPrice: number; lineTotal: number }[];
   paymentMethod: string;
   payment: { status: string; transactionId?: string; paidAt?: string };
-  currency: string; subtotal: number; status: string; statusReason?: string;
+  currency: string; subtotal: number; total?: number; cgst?: number; sgst?: number; status: string; statusReason?: string;
   logistics?: { logisticsId: string; logisticsName: string; trackingUrl?: string; notes?: string };
   createdAt: string; updatedAt: string;
 };
@@ -147,7 +148,7 @@ export default function TrackOrderPage() {
             { id: "id", label: "Order", render: (order) => <Button sx={{ textTransform: "none", overflowWrap: "anywhere" }} onClick={() => { setSelected(order); setInvoiceError(""); }}>{order._id}</Button> },
             { id: "date", label: "Placed", render: (order) => date(order.createdAt) },
             { id: "items", label: "Items", render: (order) => order.items.reduce((sum, item) => sum + item.quantity, 0) },
-            { id: "amount", label: "Subtotal", render: (order) => money(order.subtotal, order.currency) },
+            { id: "amount", label: "Total", render: (order) => money(order.total ?? order.subtotal, order.currency) },
             { id: "status", label: "Order status", render: (order) => <Chip size="small" label={order.status} /> },
             { id: "payment", label: "Payment", render: (order) => order.payment.status },
           ]} />
@@ -171,6 +172,7 @@ export default function TrackOrderPage() {
       {selected ? <>
         {invoiceError ? <Alert severity="error">{invoiceError}</Alert> : null}
         <Typography sx={{ overflowWrap: "anywhere" }}>Order: {selected._id}</Typography>
+        <Button component={Link} href={`/enquiries?type=order&order=${encodeURIComponent(selected._id)}`}>Enquire about this order</Button>
         <Typography variant="body2">Placed: {date(selected.createdAt)} · Updated: {date(selected.updatedAt)}</Typography>
         <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}><Chip label={`Order: ${selected.status}`} /><Chip label={`Payment: ${selected.payment.status}`} /></Stack>
         {selected.statusReason ? <Alert severity="info">{selected.statusReason}</Alert> : null}
@@ -184,7 +186,7 @@ export default function TrackOrderPage() {
           { id: "price", label: "Unit price", render: (item) => money(item.unitPrice, selected.currency) },
           { id: "total", label: "Total", render: (item) => money(item.lineTotal, selected.currency) },
         ]} />
-        <Typography sx={{ fontWeight: 700 }}>Subtotal: {money(selected.subtotal, selected.currency)}</Typography>
+        <Typography sx={{ fontWeight: 700 }}>Total: {money(selected.total ?? selected.subtotal, selected.currency)}</Typography>
         <Typography>Payment method: {selected.paymentMethod.toUpperCase()}</Typography>
         {selected.payment.transactionId ? <Typography sx={{ overflowWrap: "anywhere" }}>Transaction: {selected.payment.transactionId}</Typography> : null}
         {selected.payment.paidAt ? <Typography>Paid: {date(selected.payment.paidAt)}</Typography> : null}

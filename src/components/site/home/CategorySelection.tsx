@@ -27,9 +27,9 @@ export function CategorySelection({
       {!items && loading ? <Typography role="status">Loading categories...</Typography> : null}
       {!items && error ? <Alert severity="error" action={<Button color="inherit" onClick={() => void retry()}>Retry</Button>}>{error}</Alert> : null}
       {!items && !loading && !error && !listing.length ? <Typography>No categories available yet.</Typography> : null}
-      <Grid container spacing={2}>
+      <Grid container spacing={{ xs: 1.5, sm: 2, md: 2.5 }} sx={{ justifyContent: "center" }}>
         {displayItems.map((category) => (
-          <Grid key={category.href ?? category.title} size={{ xs: 6, sm: 4, md: 3, lg: 1.5 }}>
+          <Grid key={category.href ?? category.title} size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
             <CategoryCard category={category} />
           </Grid>
         ))}

@@ -23,7 +23,7 @@ type Order = {
   _id: string; customer: { name: string; email: string; phone: string };
   shippingAddress: { line1: string; line2?: string; city: string; state: string; postalCode: string; country: string };
   items: { product: string; name: string; sku: string; quantity: number; unitPrice: number; lineTotal: number }[];
-  currency: string; subtotal: number; paymentMethod: string; payment: { status: string };
+  currency: string; subtotal: number; total?: number; cgst?: number; sgst?: number; paymentMethod: string; payment: { status: string };
   status: string; createdAt: string;
   reason?: string;
   statusReason?: string;
@@ -217,7 +217,7 @@ export default function AdminOrders() {
     { id: "customer", label: "Customer", minWidth: 190, render: (order) => <><Typography variant="body2">{order.customer.name}</Typography><Typography variant="caption" color="text.secondary">{order.customer.email}</Typography></> },
     { id: "date", label: "Placed", render: (order) => new Date(order.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) },
     { id: "quantity", label: "Items", render: (order) => order.items.reduce((sum, item) => sum + item.quantity, 0) },
-    { id: "amount", label: "Subtotal", render: (order) => money(order.subtotal, order.currency) },
+    { id: "amount", label: "Total", render: (order) => money(order.total ?? order.subtotal, order.currency) },
     { id: "payment", label: "Payment", render: (order) => <Stack spacing={1}><Typography variant="caption">{order.paymentMethod.toUpperCase()}</Typography><Status value={order.payment.status} /></Stack> },
     { id: "status", label: "Order status", render: (order) => <Status value={order.status} /> },
     { id: "actions", label: "Actions", minWidth: 220, render: orderActions },
@@ -296,7 +296,7 @@ export default function AdminOrders() {
           { id: "price", label: "Unit price", render: (item) => money(item.unitPrice, selected.currency) },
           { id: "total", label: "Total", render: (item) => money(item.lineTotal, selected.currency) },
         ]} />
-        <Typography sx={{ fontWeight: 700 }}>Subtotal: {money(selected.subtotal, selected.currency)} · {selected.paymentMethod.toUpperCase()}</Typography>
+        <Typography sx={{ fontWeight: 700 }}>Total: {money(selected.total ?? selected.subtotal, selected.currency)} · {selected.paymentMethod.toUpperCase()}</Typography>
         {selected.reason || selected.statusReason ? <Alert severity={selected.status === "cancelled" || selected.status === "rejected" ? "error" : "info"}>
           <Typography sx={{ fontWeight: 700, textTransform: "capitalize" }}>{selected.status} reason</Typography>
           {selected.reason ?? selected.statusReason}
@@ -332,7 +332,7 @@ export default function AdminOrders() {
         <Box>
           <Typography variant="body2" color="text.secondary">Order</Typography>
           <Typography sx={{ overflowWrap: "anywhere" }}>{action.order._id}</Typography>
-          <Typography sx={{ mt: 1 }}>{action.order.customer.name} · {money(action.order.subtotal, action.order.currency)}</Typography>
+          <Typography sx={{ mt: 1 }}>{action.order.customer.name} · {money(action.order.total ?? action.order.subtotal, action.order.currency)}</Typography>
         </Box>
         {actionError ? <Alert severity="error">{actionError}</Alert> : null}
         {action.type === "approve" ? <Typography>Approve this order so it can move to fulfilment and shipping?</Typography> : null}

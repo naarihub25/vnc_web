@@ -24,7 +24,7 @@ function getSnapshot(): string | null {
   for (const storageName of ["localStorage", "sessionStorage"] as const) {
     try {
       const value = window[storageName].getItem("vnucAdminUser");
-      if (parseUser(value)) return value;
+      if (parseUser(value) && window[storageName].getItem("vnucAdminToken")) return value;
     } catch {
       // Storage may be unavailable in restricted browser contexts.
     }
